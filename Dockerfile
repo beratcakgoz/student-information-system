@@ -10,4 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-CMD ["bash"]
+COPY CMakeLists.txt .
+COPY src/ src/
+COPY include/ include/
+
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build
+
+CMD ["/app/build/sis"]
