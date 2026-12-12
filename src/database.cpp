@@ -63,3 +63,90 @@ void Database::initializeSchema() {
 
     transaction.commit();
 }
+
+void Database::addStudent(const Student& student) {
+    pqxx::work transaction(connection_);
+
+    transaction.exec_params(
+        "INSERT INTO students (id, name, surname, department, email) "
+        "VALUES ($1, $2, $3, $4, $5)",
+        student.id,
+        student.name,
+        student.surname,
+        student.department,
+        student.email
+    );
+
+    transaction.commit();
+}
+
+std::vector<Student> Database::listStudents() {
+    pqxx::work transaction(connection_);
+
+    const auto result = transaction.exec(
+        "SELECT id, name, surname, department, email "
+        "FROM students ORDER BY id"
+    );
+
+    std::vector<Student> students;
+
+    students.reserve(result.size());
+
+    for (const auto& row : result) {
+        students.push_back(Student{
+            row["id"].as<int>(),
+            row["name"].as<std::string>(),
+            row["surname"].as<std::string>(),
+            row["department"].as<std::string>(),
+            row["email"].as<std::string>()
+        });
+    }
+
+    transaction.commit();
+
+    return students;
+}
+
+bool Database::updateStudent(int id, const StudentUpdate& update) {
+    if (!update.name && !update.surname &&
+        !update.department && !update.email) {
+        throw std::invalid_argument("No fields provided for update.");
+    }
+
+    pqxx::work transaction(connection_);
+
+    const auto result = transaction.exec_params(
+        "UPDATE students SET "
+        "name = COALESCE($2::text, name), "
+        "surname = COALESCE($3::text, surname), "
+        "department = COALESCE($4::text, department), "
+        "email = COALESCE($5::text, email) "
+        "WHERE id = $1",
+        id,
+        update.name,
+        update.surname,
+        update.department,
+        update.email
+    );
+
+    const bool updated = result.affected_rows() == 1;
+
+    transaction.commit();
+
+    return updated;
+}
+
+bool Database::deleteStudent(int id) {
+    pqxx::work transaction(connection_);
+
+    const auto result = transaction.exec_params(
+        "DELETE FROM students WHERE id = $1",
+        id
+    );
+
+    const bool deleted = result.affected_rows() == 1;
+
+    transaction.commit();
+
+    return deleted;
+}
