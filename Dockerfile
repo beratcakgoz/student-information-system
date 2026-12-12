@@ -13,8 +13,11 @@ WORKDIR /app
 COPY CMakeLists.txt .
 COPY src/ src/
 COPY include/ include/
+COPY tests/ tests/
 
-RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+RUN cmake -S . -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=ON \
     && cmake --build build
 
 CMD ["/app/build/sis"]
