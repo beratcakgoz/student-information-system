@@ -3,6 +3,15 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+build_image=true
+
+if [[ "${1:-}" == "--no-build" && "$#" -eq 1 ]]; then
+    build_image=false
+elif (( $# != 0 )); then
+    echo "Usage: ./scripts/start.sh [--no-build]" >&2
+    exit 1
+fi
+
 if ! command -v docker >/dev/null 2>&1; then
     echo "Docker is not installed." >&2
     exit 1
@@ -32,9 +41,12 @@ done < .env
 : "${APP_IMAGE:?APP_IMAGE is required}"
 : "${APP_CONTAINER:?APP_CONTAINER is required}"
 
+docker info >/dev/null
+
 network_created=false
 db_created=false
 db_started=false
+app_created=false
 
 cleanup() {
     local exit_code=$?
@@ -44,6 +56,10 @@ cleanup() {
     fi
 
     echo "Startup failed. Cleaning up..." >&2
+
+    if [[ "$app_created" == "true" ]]; then
+        docker rm -f "$APP_CONTAINER" >/dev/null 2>&1 || true
+    fi
 
     if [[ "$db_created" == "true" ]]; then
         docker rm -f "$DB_CONTAINER" >/dev/null 2>&1 || true
@@ -92,8 +108,6 @@ elif [[ "$(docker inspect --format '{{.State.Running}}' "$DB_CONTAINER")" != "tr
     db_started=true
 fi
 
-echo "PostgreSQL container is running."
-
 echo "Waiting for PostgreSQL to be ready..."
 
 for ((attempt=1; attempt<=60; attempt++)); do
@@ -114,32 +128,45 @@ done
 
 echo "PostgreSQL is ready."
 
+mkdir -p logs
+
 if docker container inspect "$APP_CONTAINER" >/dev/null 2>&1; then
     if [[ "$(docker inspect --format '{{.State.Running}}' "$APP_CONTAINER")" == "true" ]]; then
-        echo "Application container is already running."
+        docker exec "$APP_CONTAINER" /app/build/sis init
+        echo "Student Information System is already running."
         exit 0
     fi
 
     docker rm "$APP_CONTAINER"
 fi
 
-echo "Building application image..."
-docker build -t "$APP_IMAGE" .
+if [[ "$build_image" == "true" ]]; then
+    echo "Building application image..."
+    docker build -t "$APP_IMAGE" .
+else
+    docker image inspect "$APP_IMAGE" >/dev/null
+    echo "Using existing application image."
+fi
 
 echo "Starting application container..."
 
-run_options=(-i)
-
-if [[ -t 0 && -t 1 ]]; then
-    run_options+=(-t)
-fi
-
-docker run --rm "${run_options[@]}" \
+docker create \
     --name "$APP_CONTAINER" \
     --network "$DOCKER_NETWORK" \
+    --user "$(id -u):$(id -g)" \
+    --mount "type=bind,source=$PWD/logs,target=/app/logs" \
     --env "DB_HOST=$DB_CONTAINER" \
     --env "DB_PORT=5432" \
+    --env "SIS_LOG_FILE=/app/logs/sis.log" \
     --env POSTGRES_DB \
     --env POSTGRES_USER \
     --env POSTGRES_PASSWORD \
-    "$APP_IMAGE"
+    "$APP_IMAGE" sleep infinity
+
+app_created=true
+
+docker start "$APP_CONTAINER"
+docker exec "$APP_CONTAINER" /app/build/sis init
+
+echo "Student Information System is running."
+echo "Use ./sis --help for available commands."

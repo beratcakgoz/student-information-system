@@ -1,17 +1,25 @@
 # Student Information System
 
+[![CI](https://github.com/beratcakgoz/student-information-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/beratcakgoz/student-information-system/actions/workflows/ci.yml)
+
 ## About the Project
 
-This is my individual term project for the System Programming course. The goal is to develop a command-line student information system using C++ and PostgreSQL. The application runs in Docker containers managed by Bash scripts without Docker Compose.
+This is my individual term project for the System Programming course. The project is a command-line student information system developed using C++ and PostgreSQL.
 
-## Planned Features
+The application runs in Docker containers managed by Bash scripts without Docker Compose. Student records are stored in a persistent PostgreSQL database.
 
-- Add new students.
-- List student records.
-- Update student information.
-- Delete student records.
-- Handle errors and validate user input.
-- Manage database transactions and logs.
+## Features
+
+- Add, list, update and delete student records.
+- Validate student IDs, required fields and email addresses.
+- Support partial student information updates.
+- Handle database operations using transactions.
+- Reject duplicate student IDs.
+- Provide meaningful error messages and exit codes.
+- Record timestamped INFO and ERROR logs.
+- Preserve student records after container removal.
+- Automate Docker resource management using Bash.
+- Execute automated unit and integration tests.
 
 ## Technologies
 
@@ -19,40 +27,40 @@ This is my individual term project for the System Programming course. The goal i
 - C++17
 - PostgreSQL
 - libpqxx
-- Docker
+- Docker Engine
 - Bash
-- CMake
+- CMake and CTest
+- ShellCheck
 - Git and GitHub
+- GitHub Actions
 
 ## Project Structure
 
-- `src/` - C++ source files
-- `include/` - Header files
-- `scripts/` - Bash scripts
-- `tests/` - Test files
-- `Dockerfile` - Application image configuration
-- `CMakeLists.txt` - C++ build configuration
-- `.env.example` - Environment variable template
+| Path | Description |
+| --- | --- |
+| src/ | C++ source files |
+| include/ | C++ header files |
+| scripts/ | Docker management and testing scripts |
+| tests/ | Unit and integration tests |
+| .github/workflows/ci.yml | Continuous integration workflow |
+| sis | Command-line application wrapper |
+| Dockerfile | Application image configuration |
+| CMakeLists.txt | Build and test configuration |
+| .env.example | Environment configuration template |
+| INSTALL.md | Installation guide |
+| MANUAL.md | User manual |
 
-## Docker Hub
+## Docker Architecture
 
-The initial application image is publicly available on Docker Hub.
+The system consists of two containers connected through a dedicated Docker bridge network.
 
-Repository: [beratcakgoz/sis-project-app](https://hub.docker.com/r/beratcakgoz/sis-project-app)
+- Application container: C++ application and database client.
+- Database container: Official PostgreSQL image.
+- Network: Communication between application and database containers.
+- Named volume: Persistent PostgreSQL data.
+- Bind mount: Persistent application logs stored in logs/sis.log.
 
-Pull the application image:
-
-```bash
-docker pull beratcakgoz/sis-project-app:latest
-```
-
-Run the initial application image:
-
-```bash
-docker run --rm beratcakgoz/sis-project-app:latest
-```
-
-The current image runs the initial C++ application. Database connectivity and CRUD operations will be implemented in Week 3.
+The PostgreSQL port is not published to the host.
 
 ## Getting Started
 
@@ -62,84 +70,140 @@ The current image runs the initial C++ application. Database connectivity and CR
 - Docker Engine
 - Bash
 - Git
+- Internet access for initial image downloads
 
-### Environment Configuration
-
-Clone the repository and enter the project directory:
+Clone the repository:
 
 ```bash
-git clone -b develop https://github.com/beratcakgoz/student-information-system.git
+git clone https://github.com/beratcakgoz/student-information-system.git
 cd student-information-system
 ```
 
-Create the environment configuration file:
+Create the environment configuration:
 
 ```bash
 cp .env.example .env
 chmod 600 .env
 ```
 
-Edit the `.env` file and replace the default PostgreSQL password with a secure password before starting the system.
+Edit the .env file and replace the default PostgreSQL password with a secure password.
 
-The `.env` file contains local configuration and must not be committed to GitHub.
-
-### Start the System
+Start the system:
 
 ```bash
 ./scripts/start.sh
 ```
 
-The startup script creates the Docker network and volume, starts PostgreSQL, waits for database readiness, builds the C++ application image and runs the application container.
-
-### Check System Status
+Display available commands:
 
 ```bash
-./scripts/status.sh
+./sis --help
 ```
 
-This script displays the status of the application container, database container, network and volume.
+## Usage
 
-### Stop the System
+Add a student:
 
 ```bash
-./scripts/stop.sh
+./sis add --id 1001 --name Ali --surname Yilmaz --dept CSE --email ali@school.edu
 ```
 
-The shutdown script stops and removes the application and database containers and removes the Docker network. Database data is preserved in the named Docker volume.
+List students:
 
-## Docker Architecture
+```bash
+./sis list
+```
 
-- Application container: Custom C++ application image
-- Database container: Official PostgreSQL image
-- Network: Private Docker bridge network
-- Storage: Named Docker volume for database persistence
-- Orchestration: Bash scripts
+Update a student:
 
-## Verification
+```bash
+./sis update --id 1001 --email ali.yilmaz@school.edu
+```
 
-The following checks have been completed:
+Delete a student:
 
-- C++ application build and execution
-- Docker image build
-- PostgreSQL startup and readiness
-- Container and network reuse
-- Container communication
-- Database persistence
-- Repeated startup and shutdown
-- Startup failure cleanup
-- Bash syntax and ShellCheck
-- Docker Hub image publishing and anonymous pull
+```bash
+./sis delete --id 1001
+```
 
-## Project Plan
+## Bash Scripts
+
+| Command | Description |
+| --- | --- |
+| ./scripts/start.sh | Build the application and start the system |
+| ./scripts/start.sh --no-build | Start using an existing local image |
+| ./scripts/status.sh | Display Docker resource status |
+| ./scripts/stop.sh | Stop the system while preserving database data |
+| ./scripts/reset.sh | Remove system resources and database data after confirmation |
+| ./scripts/test.sh | Run automated unit and integration tests |
+| ./scripts/push.sh USERNAME TAG | Publish application images to Docker Hub |
+
+## Docker Hub
+
+Repository: [beratcakgoz/sis-project-app](https://hub.docker.com/r/beratcakgoz/sis-project-app)
+
+The release image uses the v1.0 and latest tags.
+
+```bash
+docker pull beratcakgoz/sis-project-app:v1.0
+```
+
+See [INSTALL.md](INSTALL.md) for instructions on running the system using the published image.
+
+## Automated Testing
+
+The project contains 24 automated tests.
+
+| Test category | Number of tests |
+| --- | ---: |
+| Unit tests | 14 |
+| Integration tests | 10 |
+| Total | 24 |
+
+The tests cover CLI parsing, input validation, database connectivity, CRUD operations and transaction rollback.
+
+Run all tests:
+
+```bash
+./scripts/test.sh
+```
+
+Integration tests use isolated Docker resources and do not modify the application's database.
+
+## Continuous Integration
+
+GitHub Actions automatically validates Bash syntax, runs ShellCheck, builds the application image and executes the automated tests.
+
+The workflow runs on pushes and pull requests targeting main and develop.
+
+[GitHub Actions](https://github.com/beratcakgoz/student-information-system/actions)
+
+## Documentation
+
+- [Installation Guide](INSTALL.md)
+- [User Manual](MANUAL.md)
+- [Project Wiki](https://github.com/beratcakgoz/student-information-system/wiki)
+- [Project Board](https://github.com/users/beratcakgoz/projects/1)
+
+## Project Development
 
 - Week 1: Setup and planning
-- Week 2: Docker and Bash
-- Week 3: Application development, testing and documentation
+- Week 2: Docker and Bash infrastructure
+- Week 3: Application development, testing, CI and documentation
 
-## Project Status
+Development is organized using GitHub issues, feature branches, pull requests, milestones and a project board.
 
-The project is currently in the Docker and Bash orchestration stage. The container infrastructure, orchestration scripts and initial Docker Hub image are ready. Full C++ application development, PostgreSQL integration, CRUD operations and automated application tests are planned for Week 3.
+## References
+
+- [Docker Documentation](https://docs.docker.com/)
+- [PostgreSQL Documentation](https://www.postgresql.org/docs/)
+- [PostgreSQL Docker Official Image](https://hub.docker.com/_/postgres)
+- [libpqxx](https://github.com/jtv/libpqxx)
+- [CMake Documentation](https://cmake.org/documentation/)
+- [CTest Documentation](https://cmake.org/cmake/help/latest/manual/ctest.1.html)
+- [ShellCheck](https://www.shellcheck.net/)
+- [GitHub Actions Documentation](https://docs.github.com/en/actions)
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](LICENSE).

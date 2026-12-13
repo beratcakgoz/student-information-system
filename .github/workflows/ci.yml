@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Verify Docker environment
+        run: |
+          docker --version
+          docker info
+
+      - name: Install ShellCheck
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+          shellcheck --version
+
+      - name: Validate Bash syntax
+        run: |
+          for file in scripts/*.sh sis; do
+            bash -n "$file"
+            echo "[PASS] $file"
+          done
+
+      - name: Run ShellCheck
+        run: shellcheck scripts/*.sh sis
+
+      - name: Build and run automated tests
+        run: ./scripts/test.sh

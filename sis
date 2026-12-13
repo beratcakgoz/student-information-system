@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker is not installed." >&2
+    exit 1
+fi
+
+if [[ ! -f .env ]]; then
+    echo ".env file not found." >&2
+    exit 1
+fi
+
+while IFS='=' read -r key value || [[ -n "$key" ]]; do
+    case "$key" in
+        APP_CONTAINER)
+            export "$key=$value"
+            ;;
+    esac
+done < .env
+
+: "${APP_CONTAINER:?APP_CONTAINER is required}"
+
+docker info >/dev/null
+
+if ! docker container inspect "$APP_CONTAINER" >/dev/null 2>&1; then
+    echo "Application is not running. Run ./scripts/start.sh first." >&2
+    exit 1
+fi
+
+if [[ "$(docker inspect --format '{{.State.Running}}' "$APP_CONTAINER")" != "true" ]]; then
+    echo "Application is not running. Run ./scripts/start.sh first." >&2
+    exit 1
+fi
+
+exec docker exec "$APP_CONTAINER" /app/build/sis "$@"
